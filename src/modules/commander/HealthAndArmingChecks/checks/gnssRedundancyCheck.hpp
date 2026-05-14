@@ -1,6 +1,6 @@
 /****************************************************************************
  *
- *   Copyright (c) 2021 PX4 Development Team. All rights reserved.
+ *   Copyright (c) 2026 PX4 Development Team. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -33,20 +33,33 @@
 
 #pragma once
 
-#include "control_allocation/actuator_effectiveness/ActuatorEffectiveness.hpp"
+#include "../Common.hpp"
+#include <lib/hysteresis/hysteresis.h>
+#include <uORB/SubscriptionMultiArray.hpp>
+#include <uORB/topics/sensor_gps.h>
 
-class ActuatorEffectivenessRoverAckermann : public ActuatorEffectiveness
+class GnssRedundancyChecks : public HealthAndArmingCheckBase
 {
 public:
-	ActuatorEffectivenessRoverAckermann() = default;
-	virtual ~ActuatorEffectivenessRoverAckermann() = default;
+	GnssRedundancyChecks();
+	~GnssRedundancyChecks() = default;
 
-	bool getEffectivenessMatrix(Configuration &configuration, EffectivenessUpdateReason external_update) override;
+	void checkAndReport(const Context &context, Report &reporter) override;
 
-	void updateSetpoint(const matrix::Vector<float, NUM_AXES> &control_sp, int matrix_index, ActuatorVector &actuator_sp,
-			    const ActuatorVector &actuator_min, const ActuatorVector &actuator_max) override;
-
-	const char *name() const override { return "Rover (Ackermann)"; }
 private:
-	ActuatorBitmask _motors_mask{};
+	static constexpr int GPS_MAX_INSTANCES = 2;
+	uORB::SubscriptionMultiArray<sensor_gps_s, GPS_MAX_INSTANCES> _sensor_gps_sub{ORB_ID::sensor_gps};
+
+	uint8_t _peak_fixed_count{0};
+	systemlib::Hysteresis _divergence_hysteresis;
+
+
+	DEFINE_PARAMETERS_CUSTOM_PARENT(HealthAndArmingCheckBase,
+					(ParamInt<px4::params::SYS_HAS_NUM_GNSS>) _param_sys_has_num_gnss,
+					(ParamInt<px4::params::COM_GNSSLOSS_ACT>) _param_com_gnssloss_act,
+					(ParamFloat<px4::params::SENS_GPS0_OFFX>) _param_sens_gps0_offx,
+					(ParamFloat<px4::params::SENS_GPS0_OFFY>) _param_sens_gps0_offy,
+					(ParamFloat<px4::params::SENS_GPS1_OFFX>) _param_sens_gps1_offx,
+					(ParamFloat<px4::params::SENS_GPS1_OFFY>) _param_sens_gps1_offy
+				       )
 };
